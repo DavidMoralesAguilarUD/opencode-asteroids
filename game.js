@@ -64,11 +64,14 @@ const POINTS = [0, 100, 50, 20];  // puntos por tamaño
 
 class Asteroid {
   constructor(x, y, size = 3) {
-    this.x    = x;
-    this.y    = y;
-    this.size = size;
+    this.x      = x;
+    this.y      = y;
+    this.size   = size;
     this.radius = RADII[size];
-    this.dead = false;
+    this.points = POINTS[size];
+    this.color  = '#fff';
+    this.glow   = 0;
+    this.dead   = false;
 
     const angle = rand(0, Math.PI * 2);
     const speed = SPEEDS[size] + rand(-15, 15);
@@ -105,7 +108,11 @@ class Asteroid {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = this.color;
+    if (this.glow > 0) {
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur  = this.glow;
+    }
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     ctx.beginPath();
@@ -115,6 +122,66 @@ class Asteroid {
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
+  }
+}
+
+// ── Estrella fugaz ────────────────────────────────────────────────────────────
+const STAR_SPAWN_CHANCE = 0.35;
+const STAR_TTL          = 6;
+const STAR_SPEED        = 180;
+const STAR_POINTS       = 150;
+const STAR_COLOR        = '#ffc94d';
+
+class ShootingStar extends Asteroid {
+  constructor(x, y) {
+    super(x, y, 3);
+    this.points = STAR_POINTS;
+    this.color  = STAR_COLOR;
+    this.glow   = 12;
+    this.ttl    = STAR_TTL;
+
+    // Vuela mucho más rápido que un asteroide normal
+    const angle = Math.atan2(this.vy, this.vx);
+    this.vx = Math.cos(angle) * STAR_SPEED;
+    this.vy = Math.sin(angle) * STAR_SPEED;
+  }
+
+  update(dt) {
+    super.update(dt);
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    // Parpadeo durante el último segundo y medio
+    if (this.ttl < 1.5 && Math.floor(this.ttl * 8) % 2 === 0) return;
+
+    // Estela en sentido contrario al movimiento
+    const speed = Math.hypot(this.vx, this.vy) || 1;
+    const nx    = this.vx / speed;
+    const ny    = this.vy / speed;
+    const tail  = 64;
+    const x0    = this.x - nx * this.radius;
+    const y0    = this.y - ny * this.radius;
+    const x1    = this.x - nx * (this.radius + tail);
+    const y1    = this.y - ny * (this.radius + tail);
+    const grad  = ctx.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0, 'rgba(255, 201, 77, 0.8)');
+    grad.addColorStop(1, 'rgba(255, 201, 77, 0)');
+
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.lineWidth   = 4;
+    ctx.lineCap     = 'round';
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur  = 8;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.restore();
+
+    super.draw();
   }
 }
 
@@ -307,15 +374,26 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 
-function spawnAsteroids(count) {
+function randomSafePoint() {
   const SAFE_DIST = 130;
+  let x, y;
+  do {
+    x = rand(0, W);
+    y = rand(0, H);
+  } while (Math.hypot(x - W / 2, y - H / 2) < SAFE_DIST);
+  return { x, y };
+}
+
+function spawnAsteroids(count) {
   for (let i = 0; i < count; i++) {
-    let x, y;
-    do {
-      x = rand(0, W);
-      y = rand(0, H);
-    } while (Math.hypot(x - W / 2, y - H / 2) < SAFE_DIST);
-    asteroids.push(new Asteroid(x, y, 3));
+    const p = randomSafePoint();
+    asteroids.push(new Asteroid(p.x, p.y, 3));
+  }
+
+  // Estrella fugaz ocasional, además de los asteroides normales
+  if (Math.random() < STAR_SPAWN_CHANCE) {
+    const p = randomSafePoint();
+    asteroids.push(new ShootingStar(p.x, p.y));
   }
 }
 
@@ -372,6 +450,7 @@ function update(dt) {
     powerUps.forEach(p => p.update(dt));
     powerUps = powerUps.filter(p => !p.dead);
     asteroids.forEach(a => a.update(dt));
+    asteroids = asteroids.filter(a => !a.dead);
     if (deadTimer <= 0) { state = 'playing'; ship.reset(); }
     return;
   }
@@ -398,8 +477,8 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
-        explode(a.x, a.y, a.size * 5);
+        score += a.points;
+        explode(a.x, a.y, a.size * 5, a.color);
         if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE)
           powerUps.push(new PowerUp(a.x, a.y));
         newAsteroids.push(...a.split());

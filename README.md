@@ -32,11 +32,18 @@ Luego visita `http://localhost:3000`.
 
 ## Puntuación
 
-| Asteroide | Puntos |
-| --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Asteroide      | Puntos |
+| -------------- | ------ |
+| Grande         | 20     |
+| Mediano        | 50     |
+| Pequeño        | 100    |
+| Estrella fugaz | 150    |
+
+## Estrella fugaz
+
+La estrella fugaz es un asteroide especial que aparece con un **35% de probabilidad** al inicio de cada nivel. Se desplaza a **180 px/s** (mucho más rápido que los asteroides normales), brilla en dorado y deja una estela.
+
+Desaparece sola a los **6 segundos** de aparecer, parpadeando durante el último segundo y medio. Si se destruye antes, otorga **150 puntos** y se parte en dos asteroides medianos.
 
 ## Power-ups
 
@@ -54,3 +61,4 @@ Se representa con un rayo cian. Al recogerlo, la nave pasa a color cian y el HUD
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up **Velocidad** con drop del 20% y cuenta regresiva en el HUD
+- **Estrella fugaz** con 35% de probabilidad por nivel, movimiento rápido y desaparición a los 6 segundos
