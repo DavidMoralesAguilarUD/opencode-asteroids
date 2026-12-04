@@ -200,6 +200,8 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedTimer    = 0;
+    this.hasShield     = false;
+    this.shieldPulse   = 0;
     this.dead          = false;
   }
 
@@ -208,6 +210,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedTimer    > 0) this.speedTimer    -= dt;
+    if (this.hasShield) this.shieldPulse = (this.shieldPulse + dt) % (Math.PI * 2);
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s²
@@ -238,6 +241,15 @@ class Ship {
     return [new Bullet(ox, oy, this.angle)];
   }
 
+  // Bloquea un impacto si el escudo está activo. Reutilizable para
+  // futuros proyectiles enemigos.
+  consumeShield() {
+    if (!this.hasShield) return false;
+    this.hasShield = false;
+    this.invincible = Math.max(this.invincible, SHIELD_GRACE);
+    return true;
+  }
+
   draw() {
     if (this.dead) return;
     // Parpadeo durante invencibilidad de reaparición
@@ -248,7 +260,7 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = boosted ? POWERUP_COLOR : '#fff';
+    ctx.strokeStyle = boosted ? SPEED_COLOR : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -274,6 +286,29 @@ class Ship {
     }
 
     ctx.restore();
+
+    // Escudo activo: anillo pulsante alrededor de la nave
+    if (this.hasShield) {
+      const pulse = 1 + Math.sin(this.shieldPulse * 6) * 0.06;
+      const r     = 25 * pulse;
+
+      ctx.save();
+      ctx.strokeStyle = SHIELD_COLOR;
+      ctx.shadowColor = SHIELD_COLOR;
+      ctx.shadowBlur  = 14;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth   = 2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth   = 1;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r - 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -312,16 +347,20 @@ class Particle {
   }
 }
 
-// ── Power-up (Velocidad) ──────────────────────────────────────────────────────
-const POWERUP_DURATION    = 5;    // segundos de efecto
+// ── Power-ups ─────────────────────────────────────────────────────────────────
 const POWERUP_DROP_CHANCE = 0.2;  // probabilidad por asteroide destruido
 const POWERUP_TTL         = 12;   // segundos que permanece en el campo
-const POWERUP_COLOR       = '#00e5ff';
+const SPEED_DURATION      = 5;    // segundos de efecto de velocidad
+const SPEED_COLOR         = '#00e5ff';
+const SHIELD_COLOR        = '#5dff9b';
+const SHIELD_GRACE        = 1;    // invencibilidad tras romperse el escudo
 
 class PowerUp {
-  constructor(x, y) {
+  constructor(x, y, type = 'speed') {
     this.x      = x;
     this.y      = y;
+    this.type   = type;
+    this.color  = type === 'shield' ? SHIELD_COLOR : SPEED_COLOR;
     this.radius = 15;
     this.rot    = rand(0, Math.PI * 2);
     this.ttl    = POWERUP_TTL;
@@ -346,23 +385,36 @@ class PowerUp {
     ctx.scale(pulse, pulse);
 
     // Aro exterior
-    ctx.strokeStyle = POWERUP_COLOR;
+    ctx.strokeStyle = this.color;
     ctx.lineWidth   = 2;
     ctx.beginPath();
     ctx.arc(0, 0, 14, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rayo
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.beginPath();
-    ctx.moveTo( 2, -9);
-    ctx.lineTo(-5,  1);
-    ctx.lineTo(-1,  1);
-    ctx.lineTo(-2,  9);
-    ctx.lineTo( 5, -2);
-    ctx.lineTo( 1, -2);
-    ctx.closePath();
-    ctx.fill();
+    if (this.type === 'shield') {
+      // Insignia de escudo
+      ctx.beginPath();
+      ctx.moveTo( 0, -9);
+      ctx.lineTo( 7, -6);
+      ctx.lineTo( 7,  1);
+      ctx.quadraticCurveTo( 7,  7, 0, 10);
+      ctx.quadraticCurveTo(-7,  7, -7, 1);
+      ctx.lineTo(-7, -6);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      // Rayo
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.moveTo( 2, -9);
+      ctx.lineTo(-5,  1);
+      ctx.lineTo(-1,  1);
+      ctx.lineTo(-2,  9);
+      ctx.lineTo( 5, -2);
+      ctx.lineTo( 1, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -479,8 +531,11 @@ function update(dt) {
         a.dead = true;
         score += a.points;
         explode(a.x, a.y, a.size * 5, a.color);
-        if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE)
-          powerUps.push(new PowerUp(a.x, a.y));
+        // Tipo aleatorio: escudo o velocidad
+        if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE) {
+          const type = Math.random() < 0.5 ? 'shield' : 'speed';
+          powerUps.push(new PowerUp(a.x, a.y, type));
+        }
         newAsteroids.push(...a.split());
       }
     }
@@ -492,10 +547,19 @@ function update(dt) {
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
-        killShip();
+        if (ship.consumeShield()) {
+          // El escudo absorbe el impacto y desintegra el asteroide
+          a.dead = true;
+          score += a.points;
+          explode(a.x, a.y, a.size * 6, SHIELD_COLOR);
+          explode(a.x, a.y, a.size * 4, a.color);
+        } else {
+          killShip();
+        }
         break;
       }
     }
+    asteroids = asteroids.filter(a => !a.dead);
   }
 
   // Nave vs power-up
@@ -503,8 +567,12 @@ function update(dt) {
     for (const p of powerUps) {
       if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
         p.dead = true;
-        ship.speedTimer = POWERUP_DURATION;
-        explode(p.x, p.y, 10, POWERUP_COLOR);
+        if (p.type === 'shield') {
+          ship.hasShield = true;
+        } else {
+          ship.speedTimer = SPEED_DURATION;
+        }
+        explode(p.x, p.y, 10, p.color);
       }
     }
     powerUps = powerUps.filter(p => !p.dead);
@@ -539,15 +607,27 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE  ${score}`, 14, 26);
 
+  let powerUpY = 48;
+
   if (!ship.dead && ship.speedTimer > 0) {
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.fillText(`VELOCIDAD ${ship.speedTimer.toFixed(1)}s`, 14, 48);
+    ctx.fillStyle = SPEED_COLOR;
+    ctx.fillText(`VELOCIDAD ${ship.speedTimer.toFixed(1)}s`, 14, powerUpY);
 
     // Barra de duración
     ctx.fillStyle = 'rgba(0, 229, 255, 0.25)';
-    ctx.fillRect(14, 56, 140, 4);
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.fillRect(14, 56, 140 * Math.min(ship.speedTimer / POWERUP_DURATION, 1), 4);
+    ctx.fillRect(14, powerUpY + 8, 140, 4);
+    ctx.fillStyle = SPEED_COLOR;
+    ctx.fillRect(14, powerUpY + 8, 140 * Math.min(ship.speedTimer / SPEED_DURATION, 1), 4);
+    powerUpY += 28;
+  }
+
+  if (!ship.dead && ship.hasShield) {
+    ctx.save();
+    ctx.fillStyle   = SHIELD_COLOR;
+    ctx.shadowColor = SHIELD_COLOR;
+    ctx.shadowBlur  = 8;
+    ctx.fillText('ESCUDO', 14, powerUpY);
+    ctx.restore();
   }
 
   ctx.textAlign = 'center';
