@@ -47,18 +47,19 @@ Desaparece sola a los **6 segundos** de aparecer, parpadeando durante el último
 
 ## Power-ups
 
-Al destruir un asteroide hay un **20% de probabilidad** de que suelte un power-up. Solo puede haber uno activo en el campo a la vez y desaparece a los 12 segundos si no se recoge.
+Al destruir un asteroide hay un **20% de probabilidad** de que suelte un power-up. Solo puede haber uno activo en el campo a la vez y desaparece a los 12 segundos si no se recoge. El tipo se elige al azar: **50% Velocidad** y **50% Triple disparo**.
 
-| Power-up      | Efecto                                                                   |
-| ------------- | ------------------------------------------------------------------------ |
-| **Velocidad** | Duplica la propulsión y la velocidad máxima de la nave durante 5 segundos. |
+| Power-up           | Icono                | Efecto                                                                       |
+| ------------------ | -------------------- | ---------------------------------------------------------------------------- |
+| **Velocidad**      | Rayo cian            | Duplica la propulsión y la velocidad máxima de la nave durante 5 segundos.   |
+| **Triple disparo** | Tres flechas magenta | Dispara 3 balas paralelas en línea recta durante 5 segundos.                 |
 
-Se representa con un rayo cian. Al recogerlo, la nave pasa a color cian y el HUD muestra la cuenta regresiva.
+Al recogerlos, la nave cambia al color del power-up y el HUD muestra la cuenta regresiva de cada efecto activo.
 
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
-- Power-up **Velocidad** con drop del 20% y cuenta regresiva en el HUD
+- Power-ups **Velocidad** y **Triple disparo** con drop del 20%, tipo aleatorio y cuenta regresiva en el HUD
 - **Estrella fugaz** con 35% de probabilidad por nivel, movimiento rápido y desaparición a los 6 segundos
