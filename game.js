@@ -200,6 +200,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedTimer    = 0;
+    this.tripleTimer   = 0;
     this.dead          = false;
   }
 
@@ -208,6 +209,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedTimer    > 0) this.speedTimer    -= dt;
+    if (this.tripleTimer   > 0) this.tripleTimer   -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s²
@@ -235,7 +237,16 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
-    return [new Bullet(ox, oy, this.angle)];
+
+    if (this.tripleTimer <= 0) return [new Bullet(ox, oy, this.angle)];
+
+    // Tres balas paralelas: mismo ángulo, separadas en perpendicular
+    const nx  = -Math.sin(this.angle);
+    const ny  =  Math.cos(this.angle);
+    const GAP = 8;
+    return [-GAP, 0, GAP].map(off =>
+      new Bullet(ox + nx * off, oy + ny * off, this.angle)
+    );
   }
 
   draw() {
@@ -243,12 +254,16 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
-    const boosted = this.speedTimer > 0;
+    const boosted   = this.speedTimer > 0;
+    const triple    = this.tripleTimer > 0;
+    const hullColor = triple
+      ? POWERUP_TYPES.triple.color
+      : boosted ? POWERUP_TYPES.speed.color : '#fff';
 
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = boosted ? POWERUP_COLOR : '#fff';
+    ctx.strokeStyle = hullColor;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -312,16 +327,22 @@ class Particle {
   }
 }
 
-// ── Power-up (Velocidad) ──────────────────────────────────────────────────────
+// ── Power-ups ─────────────────────────────────────────────────────────────────
 const POWERUP_DURATION    = 5;    // segundos de efecto
 const POWERUP_DROP_CHANCE = 0.2;  // probabilidad por asteroide destruido
 const POWERUP_TTL         = 12;   // segundos que permanece en el campo
-const POWERUP_COLOR       = '#00e5ff';
+
+const POWERUP_TYPES = {
+  speed:  { color: '#00e5ff', label: 'VELOCIDAD' },
+  triple: { color: '#ff4dd2', label: 'TRIPLE' },
+};
 
 class PowerUp {
-  constructor(x, y) {
+  constructor(x, y, type = 'speed') {
     this.x      = x;
     this.y      = y;
+    this.type   = type;
+    this.color  = POWERUP_TYPES[type].color;
     this.radius = 15;
     this.rot    = rand(0, Math.PI * 2);
     this.ttl    = POWERUP_TTL;
@@ -346,23 +367,40 @@ class PowerUp {
     ctx.scale(pulse, pulse);
 
     // Aro exterior
-    ctx.strokeStyle = POWERUP_COLOR;
+    ctx.strokeStyle = this.color;
     ctx.lineWidth   = 2;
     ctx.beginPath();
     ctx.arc(0, 0, 14, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rayo
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.beginPath();
-    ctx.moveTo( 2, -9);
-    ctx.lineTo(-5,  1);
-    ctx.lineTo(-1,  1);
-    ctx.lineTo(-2,  9);
-    ctx.lineTo( 5, -2);
-    ctx.lineTo( 1, -2);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillStyle = this.color;
+
+    if (this.type === 'triple') {
+      // Tres proyectiles paralelos
+      for (const dx of [-6, 0, 6]) {
+        ctx.beginPath();
+        ctx.moveTo(dx, -9);
+        ctx.lineTo(dx - 3, -3);
+        ctx.lineTo(dx - 1.5, -3);
+        ctx.lineTo(dx - 1.5, 7);
+        ctx.lineTo(dx + 1.5, 7);
+        ctx.lineTo(dx + 1.5, -3);
+        ctx.lineTo(dx + 3, -3);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // Rayo
+      ctx.beginPath();
+      ctx.moveTo( 2, -9);
+      ctx.lineTo(-5,  1);
+      ctx.lineTo(-1,  1);
+      ctx.lineTo(-2,  9);
+      ctx.lineTo( 5, -2);
+      ctx.lineTo( 1, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -479,8 +517,10 @@ function update(dt) {
         a.dead = true;
         score += a.points;
         explode(a.x, a.y, a.size * 5, a.color);
-        if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE)
-          powerUps.push(new PowerUp(a.x, a.y));
+        if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE) {
+          const type = Math.random() < 0.5 ? 'speed' : 'triple';
+          powerUps.push(new PowerUp(a.x, a.y, type));
+        }
         newAsteroids.push(...a.split());
       }
     }
@@ -503,8 +543,9 @@ function update(dt) {
     for (const p of powerUps) {
       if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
         p.dead = true;
-        ship.speedTimer = POWERUP_DURATION;
-        explode(p.x, p.y, 10, POWERUP_COLOR);
+        if (p.type === 'triple') ship.tripleTimer = POWERUP_DURATION;
+        else                     ship.speedTimer  = POWERUP_DURATION;
+        explode(p.x, p.y, 10, p.color);
       }
     }
     powerUps = powerUps.filter(p => !p.dead);
@@ -532,6 +573,21 @@ function drawLifeIcon(x, y) {
   ctx.restore();
 }
 
+function drawEffectRow(label, timer, color, y) {
+  ctx.fillStyle = color;
+  ctx.fillText(`${label} ${timer.toFixed(1)}s`, 14, y);
+
+  // Barra de duración
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = color;
+  ctx.fillRect(14, y + 8, 140, 4);
+  ctx.restore();
+
+  ctx.fillStyle = color;
+  ctx.fillRect(14, y + 8, 140 * Math.min(timer / POWERUP_DURATION, 1), 4);
+}
+
 function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -539,15 +595,15 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE  ${score}`, 14, 26);
 
-  if (!ship.dead && ship.speedTimer > 0) {
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.fillText(`VELOCIDAD ${ship.speedTimer.toFixed(1)}s`, 14, 48);
+  if (!ship.dead) {
+    const effects = [];
+    if (ship.speedTimer > 0)
+      effects.push([POWERUP_TYPES.speed.label, ship.speedTimer, POWERUP_TYPES.speed.color]);
+    if (ship.tripleTimer > 0)
+      effects.push([POWERUP_TYPES.triple.label, ship.tripleTimer, POWERUP_TYPES.triple.color]);
 
-    // Barra de duración
-    ctx.fillStyle = 'rgba(0, 229, 255, 0.25)';
-    ctx.fillRect(14, 56, 140, 4);
-    ctx.fillStyle = POWERUP_COLOR;
-    ctx.fillRect(14, 56, 140 * Math.min(ship.speedTimer / POWERUP_DURATION, 1), 4);
+    effects.forEach(([label, timer, color], i) =>
+      drawEffectRow(label, timer, color, 48 + i * 26));
   }
 
   ctx.textAlign = 'center';
