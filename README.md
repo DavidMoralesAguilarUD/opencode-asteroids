@@ -44,18 +44,19 @@ Luego visita `http://localhost:3000`.
 
 La estrella fugaz es un asteroide especial que aparece con un **35% de probabilidad** al inicio de cada nivel. Se desplaza a **180 px/s** (mucho más rápido que los asteroides normales), brilla en dorado y deja una estela.
 
-Desaparece sola a los **6 segundos** de aparecer, parpadeando durante el último segundo y medio. Si se destruye antes, otorga **150 puntos** y se parte en dos asteroides medianos.
+Desaparece sola a los **6 segundos** de aparecer, parpadeando durante el último segundo y medio. Si se destruye con disparos antes de desaparecer, otorga **150 puntos** y se parte en dos asteroides medianos.
 
 ## Power-ups
 
-Al destruir un asteroide hay un **20% de probabilidad** de que suelte un power-up. Solo puede haber uno activo en el campo a la vez y desaparece a los 12 segundos si no se recoge. El tipo se elige al azar: **50% Velocidad** y **50% Triple disparo**.
+Al destruir un asteroide hay un **20% de probabilidad** de que suelte un power-up. Solo puede haber uno activo en el campo a la vez y desaparece a los 12 segundos si no se recoge. El tipo se elige al azar entre velocidad, triple disparo y escudo.
 
-| Power-up           | Icono                | Efecto                                                                       |
-| ------------------ | -------------------- | ---------------------------------------------------------------------------- |
-| **Velocidad**      | Rayo cian            | Duplica la propulsión y la velocidad máxima de la nave durante 5 segundos.   |
-| **Triple disparo** | Tres flechas magenta | Dispara 3 balas paralelas en línea recta durante 5 segundos.                 |
+| Power-up           | Icono                | Efecto                                                                                              |
+| ------------------ | -------------------- | --------------------------------------------------------------------------------------------------- |
+| **Velocidad**      | Rayo cian            | Duplica la propulsión y la velocidad máxima de la nave durante 5 segundos.                          |
+| **Triple disparo** | Tres flechas magenta | Dispara 3 balas paralelas en línea recta durante 5 segundos.                                        |
+| **Escudo**         | Insignia verde       | Absorbe un único impacto de asteroide, que queda destruido, y concede 1 segundo de invencibilidad. |
 
-Al recogerlos, la nave cambia al color del power-up y el HUD muestra la cuenta regresiva de cada efecto activo.
+Al recoger velocidad o triple disparo, la nave cambia al color del power-up y el HUD muestra la cuenta regresiva de cada efecto activo. Con el escudo activo, la nave queda rodeada por un anillo verde pulsante y el HUD lo indica.
 
 ## Skins
 
@@ -73,7 +74,9 @@ La skin solo cambia el aspecto visual: no modifica el radio de colisión, los di
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
-- Asteroides se parten en fragmentos más pequeños al ser destruidos
+- Asteroides se parten en fragmentos más pequeños al ser destruidos por disparos
 - Partículas de explosión al destruir asteroides
-- Power-ups **Velocidad** y **Triple disparo** con drop del 20%, tipo aleatorio y cuenta regresiva en el HUD
+- Power-ups **Velocidad**, **Triple disparo** y **Escudo** con drop del 20%, tipo aleatorio y cuenta regresiva en el HUD
+- El **Escudo** bloquea un impacto, destruye el asteroide y muestra un anillo verde pulsante
+- **Skins** de nave con cambio mediante `S` y persistencia en `localStorage`
 - **Estrella fugaz** con 35% de probabilidad por nivel, movimiento rápido y desaparición a los 6 segundos
