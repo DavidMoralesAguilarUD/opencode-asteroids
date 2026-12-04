@@ -24,11 +24,12 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla     | Acción        |
+| --------- | ------------- |
+| `←` `→`   | Rotar nave    |
+| `↑`       | Propulsar     |
+| `Espacio` | Disparar      |
+| `S`       | Cambiar skin  |
 
 ## Puntuación
 
@@ -54,6 +55,19 @@ Al destruir un asteroide hay un **20% de probabilidad** de que suelte un power-u
 | **Velocidad** | Duplica la propulsión y la velocidad máxima de la nave durante 5 segundos. |
 
 Se representa con un rayo cian. Al recogerlo, la nave pasa a color cian y el HUD muestra la cuenta regresiva.
+
+## Skins
+
+Pulsa `S` durante la partida o en la pantalla de game over para cambiar la apariencia de la nave. La elección se guarda en el navegador mediante `localStorage` y se recupera al recargar la página.
+
+| Skin         | Apariencia                              |
+| ------------ | --------------------------------------- |
+| **Clásica**  | Triángulo blanco con muesca trasera      |
+| **Caza**     | Silueta alada y puntiaguda en verde      |
+| **Platillo** | OVNI violeta con anillo y cúpula         |
+| **Neón**     | Doble contorno magenta con brillo        |
+
+La skin solo cambia el aspecto visual: no modifica el radio de colisión, los disparos ni el efecto del power-up. Los iconos de vidas del HUD también usan la skin seleccionada.
 
 ## Características
 
